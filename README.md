@@ -34,4 +34,4 @@ GitHub Actions (`.github/workflows/build.yml`) runs the Robolectric smoke tests 
 
 ## History
 
-0.10.2 was rebuilt from its APK (the original source wasn't available). 0.11.0 adds the assistant, regroups settings, updates window inset handling for Android 15 and slows the robot's fact bubbles to every three minutes. 0.16.0 adds the glance header, weather, accent colours, the double-tap torch, the calculator in app search and drawn dock icons.
+0.10.2 was rebuilt from its APK (the original source wasn't available). 0.11.0 adds the assistant, regroups settings, updates window inset handling for Android 15 and slows the robot's fact bubbles to every three minutes. 0.16.0 adds the glance header, weather, accent colours, the double-tap torch, the calculator in app search and drawn dock icons. 0.16.1 makes the navigation bar fully transparent and lets dock and favourite icons sit on the wallpaper without dark discs.

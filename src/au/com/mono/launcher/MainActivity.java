@@ -808,6 +808,11 @@ public class MainActivity extends Activity {
             getWindow().setStatusBarColor(0);
             getWindow().setNavigationBarColor(0);
         }
+        if (Build.VERSION.SDK_INT >= 29) {
+            // Without this, 3-button navigation gets a pale scrim that cuts across the wallpaper.
+            getWindow().setNavigationBarContrastEnforced(false);
+            getWindow().setStatusBarContrastEnforced(false);
+        }
         this.clock = null;
         this.date = null;
         this.digitalClock = null;
@@ -1721,7 +1726,7 @@ public class MainActivity extends Activity {
         linearLayout.setOrientation(1);
         linearLayout.setGravity(17);
         FrameLayout frameLayout = new FrameLayout(this);
-        frameLayout.setBackground(bg(BLACK, str.equals("Impact Hub") ? 24 : 60));
+
         int i = isUpperShortcut(str) ? 40 : 46;
         App find = find(this.prefs.getString("slot:" + str, ""));
         if (find == null && this.prefs.getString("slot:" + str, "").isEmpty()) {
@@ -1730,7 +1735,7 @@ public class MainActivity extends Activity {
         if (find != null) {
             ImageView imageView = new ImageView(this);
             imageView.setImageDrawable(appIcon(find));
-            int dp = dp((i - this.iconSize) / 2.0f);
+            int dp = dp(Math.max(0.0f, (i - this.iconSize - 8) / 2.0f));
             imageView.setPadding(dp, dp, dp, dp);
             layoutParams = new FrameLayout.LayoutParams(-1, -1);
             textView = imageView;
@@ -1748,6 +1753,12 @@ public class MainActivity extends Activity {
         }
         if (find != null) {
             frameLayout.setTag("app:" + find.id);
+        } else {
+            // Only drawn fallback icons get a soft disc; real app icons sit straight on the wallpaper.
+            GradientDrawable disc = new GradientDrawable();
+            disc.setShape(GradientDrawable.OVAL);
+            disc.setColor(0x33ffffff);
+            frameLayout.setBackground(disc);
         }
         frameLayout.addView(textView, layoutParams);
         float f = i;
