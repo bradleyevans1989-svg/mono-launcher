@@ -101,7 +101,7 @@ import org.json.JSONArray;
 
 /* loaded from: classes.dex */
 public class MainActivity extends Activity {
-    static final int ACCENT = -9247761;
+    static int ACCENT = -9247761;
     static final int BLACK = -435017152;
     static final int FOLDER_BACKGROUND = -1290059688;
     boolean appsLoading;
@@ -198,6 +198,7 @@ public class MainActivity extends Activity {
             if (MainActivity.this.focusClock != null) {
                 MainActivity.this.focusClock.invalidate();
             }
+            MainActivity.this.updateGlance();
             if (MainActivity.this.digitalClock != null) {
                 String format = DateFormat.getTimeFormat(MainActivity.this).format(new Date());
                 if (!format.contentEquals(MainActivity.this.digitalClock.getText())) {
@@ -374,6 +375,7 @@ public class MainActivity extends Activity {
     public void onCreate(Bundle bundle) {
         super.onCreate(bundle);
         this.prefs = getSharedPreferences("mono", 0);
+        ACCENT = Themes.accent(this.prefs.getString("accent", "Cyan"));
         this.launcher = (LauncherApps) getSystemService(LauncherApps.class);
         loadFolders();
         migrateGrid();
@@ -591,6 +593,7 @@ public class MainActivity extends Activity {
         float startX;
         float startY;
         boolean swiping;
+        long lastTap;
 
         HomeSurface() {
             super(MainActivity.this);
@@ -645,6 +648,17 @@ public class MainActivity extends Activity {
                 detect(motionEvent);
             }
             if (!this.swiping) {
+                if (motionEvent.getActionMasked() == 1 && MainActivity.this.drawer == null
+                        && Math.abs(motionEvent.getX() - this.startX) < MainActivity.this.dp(16.0f)
+                        && Math.abs(motionEvent.getY() - this.startY) < MainActivity.this.dp(16.0f)) {
+                    long now = motionEvent.getEventTime();
+                    if (now - this.lastTap < ViewConfiguration.getDoubleTapTimeout() + 60) {
+                        this.lastTap = 0;
+                        MainActivity.this.doubleTapHome();
+                    } else {
+                        this.lastTap = now;
+                    }
+                }
                 return super.onTouchEvent(motionEvent);
             }
             if (motionEvent.getActionMasked() == 1) {
@@ -794,52 +808,15 @@ public class MainActivity extends Activity {
             getWindow().setStatusBarColor(0);
             getWindow().setNavigationBarColor(0);
         }
-        int min = Math.min(174, Math.max(110, (((int) (getResources().getDisplayMetrics().heightPixels / getResources().getDisplayMetrics().density)) - 110) / 4));
-        LinearLayout row = row();
-        this.clock = new Clock();
-        this.clock.setContentDescription("Clock. Tap to open alarms");
-        this.clock.setOnClickListener(new View.OnClickListener() { // from class: au.com.mono.launcher.MainActivity$$ExternalSyntheticLambda60
-            @Override // android.view.View.OnClickListener
-            public final void onClick(View view) {
-                MainActivity.this.m63lambda$7$aucommonolauncherMainActivity(view);
-            }
-        });
-        this.clock.setOnLongClickListener(new View.OnLongClickListener() { // from class: au.com.mono.launcher.MainActivity$$ExternalSyntheticLambda61
-            @Override // android.view.View.OnLongClickListener
-            public final boolean onLongClick(View view) {
-                return MainActivity.this.m65lambda$8$aucommonolauncherMainActivity(view);
-            }
-        });
-        weighted(row, this.clock, 1.0f, min);
-        LinearLayout linearLayout = new LinearLayout(this);
-        linearLayout.setOrientation(1);
-        linearLayout.setGravity(17);
-        linearLayout.setPadding(dp(8.0f), dp(10.0f), dp(8.0f), dp(10.0f));
-        linearLayout.setBackground(bg(BLACK, 26));
-        this.date = text("", 23);
-        this.date.setTypeface(Typeface.create("sans-serif-medium", 0));
-        linearLayout.addView(this.date, new LinearLayout.LayoutParams(-1, 0, 1.0f));
-        LinearLayout row2 = row();
-        this.digitalClock = text(DateFormat.getTimeFormat(this).format(new Date()), 12);
-        this.digitalClock.setTextColor(-4598813);
-        this.digitalClock.setSingleLine();
-        row2.addView(this.digitalClock, new LinearLayout.LayoutParams(-2, dp(30.0f)));
-        this.battery = text("", 12);
-        this.battery.setTextColor(-4598813);
-        LinearLayout.LayoutParams layoutParams = new LinearLayout.LayoutParams(-2, dp(30.0f));
-        layoutParams.leftMargin = dp(10.0f);
-        row2.addView(this.battery, layoutParams);
-        linearLayout.addView(row2, new LinearLayout.LayoutParams(-1, dp(34.0f)));
-        updateBattery();
-        linearLayout.setContentDescription("Date, clock and battery. Tap for calendar");
-        linearLayout.setOnClickListener(new View.OnClickListener() { // from class: au.com.mono.launcher.MainActivity$$ExternalSyntheticLambda62
-            @Override // android.view.View.OnClickListener
-            public final void onClick(View view) {
-                MainActivity.this.m66lambda$9$aucommonolauncherMainActivity(view);
-            }
-        });
-        weighted(row, linearLayout, 1.0f, min);
-        this.home.addView(row);
+        this.clock = null;
+        this.date = null;
+        this.digitalClock = null;
+        this.glanceTime = null;
+        if (classicClock()) {
+            buildClassicHeader();
+        } else {
+            this.home.addView(glanceCard(), new LinearLayout.LayoutParams(-1, -2));
+        }
         LinearLayout.LayoutParams askLp = new LinearLayout.LayoutParams(-1, dp(46.0f));
         askLp.setMargins(dp(2.0f), dp(8.0f), dp(2.0f), dp(2.0f));
         this.home.addView(askBar(), askLp);
@@ -904,6 +881,55 @@ public class MainActivity extends Activity {
     /* JADX WARN: Type inference failed for: r1v1, types: [android.view.View, android.widget.TextView] */
     /* JADX WARN: Type inference failed for: r2v0, types: [android.view.View, android.widget.LinearLayout] */
     /* JADX WARN: Type inference failed for: r4v4, types: [android.view.View, android.widget.LinearLayout] */
+    void buildClassicHeader() {
+        int min = Math.min(174, Math.max(110, (((int) (getResources().getDisplayMetrics().heightPixels / getResources().getDisplayMetrics().density)) - 110) / 4));
+        LinearLayout row = row();
+        this.clock = new Clock();
+        this.clock.setContentDescription("Clock. Tap to open alarms");
+        this.clock.setOnClickListener(new View.OnClickListener() { // from class: au.com.mono.launcher.MainActivity$$ExternalSyntheticLambda60
+            @Override // android.view.View.OnClickListener
+            public final void onClick(View view) {
+                MainActivity.this.m63lambda$7$aucommonolauncherMainActivity(view);
+            }
+        });
+        this.clock.setOnLongClickListener(new View.OnLongClickListener() { // from class: au.com.mono.launcher.MainActivity$$ExternalSyntheticLambda61
+            @Override // android.view.View.OnLongClickListener
+            public final boolean onLongClick(View view) {
+                return MainActivity.this.m65lambda$8$aucommonolauncherMainActivity(view);
+            }
+        });
+        weighted(row, this.clock, 1.0f, min);
+        LinearLayout linearLayout = new LinearLayout(this);
+        linearLayout.setOrientation(1);
+        linearLayout.setGravity(17);
+        linearLayout.setPadding(dp(8.0f), dp(10.0f), dp(8.0f), dp(10.0f));
+        linearLayout.setBackground(bg(BLACK, 26));
+        this.date = text("", 23);
+        this.date.setTypeface(Typeface.create("sans-serif-medium", 0));
+        linearLayout.addView(this.date, new LinearLayout.LayoutParams(-1, 0, 1.0f));
+        LinearLayout row2 = row();
+        this.digitalClock = text(DateFormat.getTimeFormat(this).format(new Date()), 12);
+        this.digitalClock.setTextColor(-4598813);
+        this.digitalClock.setSingleLine();
+        row2.addView(this.digitalClock, new LinearLayout.LayoutParams(-2, dp(30.0f)));
+        this.battery = text("", 12);
+        this.battery.setTextColor(-4598813);
+        LinearLayout.LayoutParams layoutParams = new LinearLayout.LayoutParams(-2, dp(30.0f));
+        layoutParams.leftMargin = dp(10.0f);
+        row2.addView(this.battery, layoutParams);
+        linearLayout.addView(row2, new LinearLayout.LayoutParams(-1, dp(34.0f)));
+        updateBattery();
+        linearLayout.setContentDescription("Date, clock and battery. Tap for calendar");
+        linearLayout.setOnClickListener(new View.OnClickListener() { // from class: au.com.mono.launcher.MainActivity$$ExternalSyntheticLambda62
+            @Override // android.view.View.OnClickListener
+            public final void onClick(View view) {
+                MainActivity.this.m66lambda$9$aucommonolauncherMainActivity(view);
+            }
+        });
+        weighted(row, linearLayout, 1.0f, min);
+        this.home.addView(row);
+    }
+
     View folderTile(String str) {
         LinearLayout tile = new LinearLayout(this);
         tile.setOrientation(LinearLayout.VERTICAL);
@@ -1709,10 +1735,16 @@ public class MainActivity extends Activity {
             layoutParams = new FrameLayout.LayoutParams(-1, -1);
             textView = imageView;
         } else {
-            TextView text2 = text(str2, this.iconSize);
-            text2.setTypeface(Typeface.DEFAULT_BOLD);
+            if (Glyph.known(str)) {
+                Glyph glyph = new Glyph(this, str, -1);
+                glyph.scale = Math.min(0.62f, (this.iconSize + 2) / (float) i);
+                textView = glyph;
+            } else {
+                TextView text2 = text(str2, this.iconSize);
+                text2.setTypeface(Typeface.DEFAULT_BOLD);
+                textView = text2;
+            }
             layoutParams = new FrameLayout.LayoutParams(-1, -1);
-            textView = text2;
         }
         if (find != null) {
             frameLayout.setTag("app:" + find.id);
@@ -2158,6 +2190,22 @@ public class MainActivity extends Activity {
         editText.setHint("Search apps");
         editText.setVisibility(8);
         linearLayout.addView(editText);
+        final TextView smartRow = text("", 16);
+        smartRow.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+        smartRow.setTextColor(ACCENT);
+        smartRow.setPadding(dp(14.0f), dp(12.0f), dp(14.0f), dp(12.0f));
+        smartRow.setBackground(bg(BLACK, 18));
+        smartRow.setVisibility(8);
+        LinearLayout.LayoutParams smartLp = new LinearLayout.LayoutParams(-1, -2);
+        smartLp.setMargins(0, dp(4.0f), 0, dp(6.0f));
+        linearLayout.addView(smartRow, smartLp);
+        smartRow.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                MainActivity.this.smartRowTapped(view.getTag());
+            }
+        });
+        final boolean smart = pick == null && str2 == null;
         text2.setOnClickListener(new View.OnClickListener() { // from class: au.com.mono.launcher.MainActivity$$ExternalSyntheticLambda52
             @Override // android.view.View.OnClickListener
             public final void onClick(View view) {
@@ -2229,6 +2277,9 @@ public class MainActivity extends Activity {
                     }
                 }
                 anonymousClass5.notifyDataSetChanged();
+                if (smart) {
+                    MainActivity.this.updateSmartRow(smartRow, charSequence.toString(), arrayList2.isEmpty());
+                }
             }
         });
         if (str2 != null) {
@@ -3829,6 +3880,10 @@ public class MainActivity extends Activity {
 
     /* renamed from: lambda$58$au-com-mono-launcher-MainActivity, reason: not valid java name */
     /* synthetic */ void m52lambda$58$aucommonolauncherMainActivity(DialogInterface dialogInterface, int i) {
+        if (i >= 30 && i <= 39) {
+            extraSetting(i);
+            return;
+        }
         if (i == 0) {
             if (Build.VERSION.SDK_INT >= 29) {
                 RoleManager roleManager = (RoleManager) getSystemService(RoleManager.class);
@@ -3923,15 +3978,15 @@ public class MainActivity extends Activity {
     }
 
     void settings() {
-        new MonoDialog().setTitle("Mono Launcher " + versionName()).setItems(new String[]{"Assistant", "Home screen", "Wallpaper", "Set as default home", "Phone settings", "How to use"}, new DialogInterface.OnClickListener() {
+        new MonoDialog().setTitle("Mono Launcher " + versionName()).setItems(new String[]{"Assistant", "Home screen", "Look and wallpaper", "Set as default home", "Phone settings", "How to use"}, new DialogInterface.OnClickListener() {
             @Override
             public void onClick(DialogInterface dialog, int which) {
                 if (which == 0) {
                     assistantSettings();
                 } else if (which == 1) {
-                    settingsGroup("Home screen", new String[]{"Edit dock and shortcuts", "New folder", "Manage folders", "Icon size", "Refresh apps"}, new int[]{10, 8, 9, 3, 12});
+                    settingsGroup("Home screen", new String[]{"Edit dock and shortcuts", "New folder", "Manage folders", "Icon size", classicClock() ? "Clock style: Classic tiles" : "Clock style: Glance", "Weather city: " + MainActivity.this.prefs.getString("weatherCity", "not set"), torchOnDoubleTap() ? "Double-tap home: Torch" : "Double-tap home: Off", "Refresh apps"}, new int[]{10, 8, 9, 3, 30, 31, 32, 12});
                 } else if (which == 2) {
-                    settingsGroup("Wallpaper", new String[]{"Choose photo wallpaper", "Restore Mono wallpaper", "Sync home wallpaper", MainActivity.this.prefs.getBoolean("calmBackground", false) ? "Background motion: Calm" : "Background motion: Lively"}, new int[]{1, 2, 7, 20});
+                    settingsGroup("Look", new String[]{"Accent colour: " + MainActivity.this.prefs.getString("accent", "Cyan"), "Choose photo wallpaper", "Restore Mono wallpaper", "Sync home wallpaper", MainActivity.this.prefs.getBoolean("calmBackground", false) ? "Background motion: Calm" : "Background motion: Lively"}, new int[]{33, 1, 2, 7, 20});
                 } else if (which == 3) {
                     MainActivity.this.m52lambda$58$aucommonolauncherMainActivity(dialog, 0);
                 } else if (which == 4) {
@@ -4491,4 +4546,429 @@ public class MainActivity extends Activity {
         }
     }
 
+
+    // ---- 0.16: glance header, weather, accent colours, torch and smart search ----
+
+    TextView glanceTime;
+    TextView glanceAmPm;
+    TextView glanceGreeting;
+    TextView glanceDate;
+    TextView glanceWeather;
+    TextView glancePlace;
+    TextView glanceAlarm;
+    TextView glanceReminder;
+    View glanceAlarmChip;
+    View glanceReminderChip;
+    boolean weatherLoading;
+    long glanceSlowAt;
+    boolean torchOn;
+
+    boolean classicClock() {
+        return "classic".equals(this.prefs.getString("clockStyle", "glance"));
+    }
+
+    boolean torchOnDoubleTap() {
+        return this.prefs.getBoolean("torchDoubleTap", true);
+    }
+
+    View chip(String glyph, TextView label, final Runnable tap) {
+        LinearLayout chip = row();
+        chip.setPadding(dp(10.0f), 0, dp(12.0f), 0);
+        GradientDrawable bgd = new GradientDrawable();
+        bgd.setColor(0x33000000);
+        bgd.setStroke(dp(1.0f), (ACCENT & 0x00ffffff) | 0x55000000);
+        bgd.setCornerRadius(dp(14.0f));
+        chip.setBackground(bgd);
+        Glyph g = new Glyph(this, glyph, ACCENT);
+        g.scale = 0.8f;
+        chip.addView(g, new LinearLayout.LayoutParams(dp(15.0f), dp(15.0f)));
+        label.setTextSize(12.0f);
+        label.setTextColor(-1);
+        label.setSingleLine();
+        label.setEllipsize(TextUtils.TruncateAt.END);
+        label.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+        chip.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+        lp.leftMargin = dp(6.0f);
+        chip.addView(label, lp);
+        if (tap != null) {
+            chip.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    tap.run();
+                }
+            });
+        }
+        return chip;
+    }
+
+    /** One glanceable card: greeting, big time, date, weather, and chips for battery, next alarm and reminders. */
+    View glanceCard() {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(dp(20.0f), dp(16.0f), dp(18.0f), dp(14.0f));
+        GradientDrawable panel = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                new int[]{0xcc163c52, 0xcc0d1d33});
+        panel.setCornerRadius(dp(30.0f));
+        panel.setStroke(dp(1.0f), (ACCENT & 0x00ffffff) | 0x44000000);
+        card.setBackground(panel);
+
+        LinearLayout top = row();
+        top.setGravity(Gravity.TOP);
+        LinearLayout left = new LinearLayout(this);
+        left.setOrientation(LinearLayout.VERTICAL);
+        this.glanceGreeting = text("", 13);
+        this.glanceGreeting.setGravity(Gravity.START);
+        this.glanceGreeting.setTextColor(ACCENT);
+        this.glanceGreeting.setLetterSpacing(0.08f);
+        left.addView(this.glanceGreeting, new LinearLayout.LayoutParams(-2, -2));
+        LinearLayout timeRow = row();
+        timeRow.setGravity(Gravity.BOTTOM | Gravity.START);
+        this.glanceTime = text("", 64);
+        this.glanceTime.setTypeface(Typeface.create("sans-serif-thin", 0));
+        this.glanceTime.setIncludeFontPadding(false);
+        this.glanceTime.setLetterSpacing(-0.02f);
+        timeRow.addView(this.glanceTime, new LinearLayout.LayoutParams(-2, -2));
+        this.glanceAmPm = text("", 16);
+        this.glanceAmPm.setTextColor(-4598813);
+        LinearLayout.LayoutParams ampmLp = new LinearLayout.LayoutParams(-2, -2);
+        ampmLp.leftMargin = dp(6.0f);
+        ampmLp.bottomMargin = dp(10.0f);
+        timeRow.addView(this.glanceAmPm, ampmLp);
+        left.addView(timeRow, new LinearLayout.LayoutParams(-2, -2));
+        this.glanceTime.setContentDescription("Time. Tap to open alarms");
+        timeRow.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                safeStart(new Intent("android.intent.action.SHOW_ALARMS"));
+            }
+        });
+        timeRow.setOnLongClickListener(new View.OnLongClickListener() {
+            @Override
+            public boolean onLongClick(View v) {
+                settings();
+                return true;
+            }
+        });
+        this.glanceDate = text("", 17);
+        this.glanceDate.setGravity(Gravity.START);
+        this.glanceDate.setTypeface(Typeface.create("sans-serif-medium", 0));
+        this.glanceDate.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                safeStart(Intent.makeMainSelectorActivity("android.intent.action.MAIN", "android.intent.category.APP_CALENDAR"));
+            }
+        });
+        left.addView(this.glanceDate, new LinearLayout.LayoutParams(-2, -2));
+        top.addView(left, new LinearLayout.LayoutParams(0, -2, 1.0f));
+
+        LinearLayout right = new LinearLayout(this);
+        right.setOrientation(LinearLayout.VERTICAL);
+        right.setGravity(Gravity.END);
+        this.glanceWeather = text("", 30);
+        this.glanceWeather.setGravity(Gravity.END);
+        this.glanceWeather.setTypeface(Typeface.create("sans-serif-light", 0));
+        right.addView(this.glanceWeather, new LinearLayout.LayoutParams(-2, -2));
+        this.glancePlace = text("", 12);
+        this.glancePlace.setGravity(Gravity.END);
+        this.glancePlace.setTextColor(-4598813);
+        this.glancePlace.setMaxWidth(dp(130.0f));
+        right.addView(this.glancePlace, new LinearLayout.LayoutParams(-2, -2));
+        right.setContentDescription("Weather. Tap to change city or refresh");
+        right.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (MainActivity.this.prefs.getString("weatherCity", "").isEmpty()) {
+                    weatherCityDialog();
+                } else {
+                    refreshWeather(true);
+                }
+            }
+        });
+        right.setOnLongClickListener(new View.OnLongClickListener() {
+            @Override
+            public boolean onLongClick(View v) {
+                weatherCityDialog();
+                return true;
+            }
+        });
+        top.addView(right, new LinearLayout.LayoutParams(-2, -2));
+        card.addView(top, new LinearLayout.LayoutParams(-1, -2));
+
+        LinearLayout chips = row();
+        chips.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+        this.battery = text("", 12);
+        LinearLayout.LayoutParams chipLp = new LinearLayout.LayoutParams(-2, dp(28.0f));
+        chipLp.rightMargin = dp(8.0f);
+        chips.addView(chip("bolt", this.battery, null), chipLp);
+        this.glanceAlarm = text("", 12);
+        this.glanceAlarmChip = chip("alarm", this.glanceAlarm, new Runnable() {
+            @Override
+            public void run() {
+                safeStart(new Intent("android.intent.action.SHOW_ALARMS"));
+            }
+        });
+        chips.addView(this.glanceAlarmChip, new LinearLayout.LayoutParams(chipLp));
+        this.glanceReminder = text("", 12);
+        this.glanceReminderChip = chip("bell", this.glanceReminder, new Runnable() {
+            @Override
+            public void run() {
+                showReminders();
+            }
+        });
+        LinearLayout.LayoutParams remLabel = new LinearLayout.LayoutParams(0, -2, 1.0f);
+        remLabel.leftMargin = dp(6.0f);
+        this.glanceReminder.setLayoutParams(remLabel);
+        LinearLayout.LayoutParams remLp = new LinearLayout.LayoutParams(0, dp(28.0f), 1.0f);
+        chips.addView(this.glanceReminderChip, remLp);
+        LinearLayout.LayoutParams chipsLp = new LinearLayout.LayoutParams(-1, -2);
+        chipsLp.topMargin = dp(12.0f);
+        card.addView(chips, chipsLp);
+        updateBattery();
+        this.glanceSlowAt = 0;
+        updateGlance();
+        return card;
+    }
+
+    static String greeting(int hour) {
+        if (hour < 5) return "GOOD NIGHT";
+        if (hour < 12) return "GOOD MORNING";
+        if (hour < 17) return "GOOD AFTERNOON";
+        if (hour < 21) return "GOOD EVENING";
+        return "GOOD NIGHT";
+    }
+
+    void updateGlance() {
+        if (this.glanceTime == null) {
+            return;
+        }
+        Date now = new Date();
+        boolean h24 = DateFormat.is24HourFormat(this);
+        String time = new SimpleDateFormat(h24 ? "HH:mm" : "h:mm", Locale.getDefault()).format(now);
+        if (!time.contentEquals(this.glanceTime.getText())) {
+            this.glanceTime.setText(time);
+        }
+        String ampm = h24 ? "" : new SimpleDateFormat("a", Locale.getDefault()).format(now).toLowerCase(Locale.getDefault());
+        if (!ampm.contentEquals(this.glanceAmPm.getText())) {
+            this.glanceAmPm.setText(ampm);
+        }
+        String date = new SimpleDateFormat("EEEE d MMMM", Locale.getDefault()).format(now);
+        if (!date.contentEquals(this.glanceDate.getText())) {
+            this.glanceDate.setText(date);
+        }
+        Calendar cal = Calendar.getInstance();
+        String hello = greeting(cal.get(Calendar.HOUR_OF_DAY));
+        if (!hello.contentEquals(this.glanceGreeting.getText())) {
+            this.glanceGreeting.setText(hello);
+        }
+        // Alarm, reminders and weather change slowly, so check them every 30 seconds rather than every tick.
+        long t = SystemClock.elapsedRealtime();
+        if (t < this.glanceSlowAt) {
+            return;
+        }
+        this.glanceSlowAt = t + 30000;
+        android.app.AlarmManager am = (android.app.AlarmManager) getSystemService(android.app.AlarmManager.class);
+        android.app.AlarmManager.AlarmClockInfo next = am == null ? null : am.getNextAlarmClock();
+        if (next != null && next.getTriggerTime() - System.currentTimeMillis() < 24 * 3600 * 1000L) {
+            this.glanceAlarm.setText(DateFormat.getTimeFormat(this).format(new Date(next.getTriggerTime())));
+            this.glanceAlarmChip.setVisibility(View.VISIBLE);
+        } else {
+            this.glanceAlarmChip.setVisibility(View.GONE);
+        }
+        int open = 0;
+        Reminders.Item soonest = null;
+        for (Reminders.Item item : Reminders.all(this)) {
+            if (!item.done) {
+                open++;
+                if (soonest == null || item.due < soonest.due) {
+                    soonest = item;
+                }
+            }
+        }
+        if (soonest == null) {
+            this.glanceReminderChip.setVisibility(View.GONE);
+        } else {
+            this.glanceReminder.setText(open == 1 ? soonest.text : soonest.text + "  +" + (open - 1));
+            this.glanceReminderChip.setVisibility(View.VISIBLE);
+        }
+        showWeather();
+        refreshWeather(false);
+    }
+
+    void showWeather() {
+        if (this.glanceWeather == null) {
+            return;
+        }
+        String city = this.prefs.getString("weatherCity", "");
+        Weather.Now now = Weather.cached(this.prefs);
+        if (city.isEmpty()) {
+            this.glanceWeather.setText("☀");
+            this.glanceWeather.setAlpha(0.5f);
+            this.glancePlace.setText("Tap to add weather");
+        } else if (now == null) {
+            this.glanceWeather.setText("…");
+            this.glanceWeather.setAlpha(0.6f);
+            this.glancePlace.setText(city);
+        } else {
+            this.glanceWeather.setAlpha(1.0f);
+            this.glanceWeather.setText(now.icon() + " " + now.temp + "°");
+            this.glancePlace.setText(now.place + "\n" + now.summary() + " · " + now.high + "° / " + now.low + "°");
+        }
+    }
+
+    void refreshWeather(boolean force) {
+        final String city = this.prefs.getString("weatherCity", "");
+        if (city.isEmpty() || this.weatherLoading) {
+            return;
+        }
+        Weather.Now now = Weather.cached(this.prefs);
+        if (!force && now != null && System.currentTimeMillis() - now.fetched < Weather.FRESH_MS) {
+            return;
+        }
+        this.weatherLoading = true;
+        if (force) {
+            toast("Updating weather…");
+        }
+        this.assistantWorker.execute(new Runnable() {
+            @Override
+            public void run() {
+                Weather.Now fresh = null;
+                String error = null;
+                try {
+                    fresh = Weather.fetch(city);
+                } catch (Exception e) {
+                    error = e.getMessage();
+                }
+                final Weather.Now got = fresh;
+                final String failed = error;
+                MainActivity.this.handler.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        MainActivity.this.weatherLoading = false;
+                        if (got != null) {
+                            Weather.store(MainActivity.this.prefs, got);
+                            showWeather();
+                        } else if (failed != null && failed.startsWith("Couldn't find")) {
+                            toast(failed + ". Long press the weather to change city.");
+                        }
+                    }
+                });
+            }
+        });
+    }
+
+    void weatherCityDialog() {
+        final EditText field = new EditText(this);
+        field.setSingleLine();
+        field.setHint("City, e.g. Sydney");
+        field.setText(this.prefs.getString("weatherCity", ""));
+        field.setTextColor(-1);
+        field.setHintTextColor(-4598813);
+        FrameLayout box = new FrameLayout(this);
+        box.setPadding(dp(22.0f), dp(4.0f), dp(22.0f), 0);
+        box.addView(field);
+        new MonoDialog().setTitle("Weather city").setMessage("Only the city name is sent to Open-Meteo to look up the weather. Your location isn't used.")
+                .setView(box).setPositiveButton("Save", new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface d, int which) {
+                        String city = field.getText().toString().trim();
+                        MainActivity.this.prefs.edit().putString("weatherCity", city).remove("weatherNow").apply();
+                        showWeather();
+                        refreshWeather(true);
+                    }
+                }).setNeutralButton("Turn off", new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface d, int which) {
+                        MainActivity.this.prefs.edit().remove("weatherCity").remove("weatherNow").apply();
+                        showWeather();
+                    }
+                }).setNegativeButton("Cancel", null).show();
+    }
+
+    void chooseAccent() {
+        String current = this.prefs.getString("accent", "Cyan");
+        int checked = Math.max(0, Arrays.asList(Themes.NAMES).indexOf(current));
+        new MonoDialog().setTitle("Accent colour").setSingleChoiceItems(Themes.NAMES, checked, new DialogInterface.OnClickListener() {
+            @Override
+            public void onClick(DialogInterface d, int which) {
+                MainActivity.this.prefs.edit().putString("accent", Themes.NAMES[which]).apply();
+                ACCENT = Themes.ACCENTS[which];
+                d.dismiss();
+                buildHome();
+            }
+        }).setNegativeButton("Back", null).show();
+    }
+
+    void extraSetting(int which) {
+        if (which == 30) {
+            this.prefs.edit().putString("clockStyle", classicClock() ? "glance" : "classic").apply();
+            toast(classicClock() ? "Classic clock tiles" : "Glance clock");
+            buildHome();
+        } else if (which == 31) {
+            weatherCityDialog();
+        } else if (which == 32) {
+            this.prefs.edit().putBoolean("torchDoubleTap", !torchOnDoubleTap()).apply();
+            toast(torchOnDoubleTap() ? "Double-tap empty space on home to toggle the torch" : "Double-tap torch off");
+        } else if (which == 33) {
+            chooseAccent();
+        }
+    }
+
+    void doubleTapHome() {
+        if (torchOnDoubleTap()) {
+            toggleTorch();
+        }
+    }
+
+    void toggleTorch() {
+        try {
+            android.hardware.camera2.CameraManager cm = (android.hardware.camera2.CameraManager) getSystemService(android.hardware.camera2.CameraManager.class);
+            for (String id : cm.getCameraIdList()) {
+                Boolean flash = cm.getCameraCharacteristics(id).get(android.hardware.camera2.CameraCharacteristics.FLASH_INFO_AVAILABLE);
+                if (flash != null && flash) {
+                    this.torchOn = !this.torchOn;
+                    cm.setTorchMode(id, this.torchOn);
+                    toast(this.torchOn ? "Torch on. Double-tap again to turn it off" : "Torch off");
+                    return;
+                }
+            }
+            toast("This phone has no torch");
+        } catch (Exception e) {
+            this.torchOn = false;
+            toast("Couldn't use the torch right now");
+        }
+    }
+
+    /** The smart row under app search: a calculator answer, or a web search when nothing matches. */
+    void updateSmartRow(TextView row, String query, boolean noApps) {
+        String q = query.trim();
+        String sum = QuickCalc.answer(q);
+        if (sum != null) {
+            row.setText("= " + sum + "     tap to copy");
+            row.setTag("copy:" + sum);
+            row.setVisibility(View.VISIBLE);
+        } else if (noApps && q.length() >= 2) {
+            row.setText("Search the web for “" + q + "”");
+            row.setTag("web:" + q);
+            row.setVisibility(View.VISIBLE);
+        } else {
+            row.setVisibility(View.GONE);
+        }
+    }
+
+    void smartRowTapped(Object tag) {
+        String t = tag == null ? "" : tag.toString();
+        if (t.startsWith("copy:")) {
+            android.content.ClipboardManager cb = (android.content.ClipboardManager) getSystemService(android.content.ClipboardManager.class);
+            cb.setPrimaryClip(ClipData.newPlainText("Result", t.substring(5)));
+            toast("Copied " + t.substring(5));
+        } else if (t.startsWith("web:")) {
+            Intent search = new Intent(Intent.ACTION_WEB_SEARCH);
+            search.putExtra(android.app.SearchManager.QUERY, t.substring(4));
+            if (search.resolveActivity(getPackageManager()) == null) {
+                search = new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/search?q=" + Uri.encode(t.substring(4))));
+            }
+            safeStart(search);
+        }
+    }
 }

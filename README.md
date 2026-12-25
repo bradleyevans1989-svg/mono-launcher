@@ -1,6 +1,15 @@
 # Mono Launcher
 
-A minimal Android home screen: clock and date tiles, folders, a favourites row, a dock, a learning page, and **Mono**, an assistant on the home screen that runs on Claude.
+A minimal Android home screen: a glance header with time, weather and reminders, folders, a favourites row, a dock, a learning page, and **Mono**, an assistant on the home screen that runs on Claude.
+
+## Home screen
+
+- **Glance header**: greeting, large clock, date, today's weather, and chips for battery, the next alarm (within 24 hours) and the next open reminder. Tap the time for alarms, the date for the calendar, the weather to refresh (long press to change city). Settings → Home screen → Clock style switches back to the classic clock and date tiles.
+- **Weather** comes from [Open-Meteo](https://open-meteo.com) (free, no key). Only the city name you type is sent; location permission isn't used. It refreshes at most every 30 minutes.
+- **Accent colours**: Cyan, Mint, Sunset, Violet, Gold and Rose (Settings → Look and wallpaper).
+- **Double-tap empty space** on the home screen to toggle the torch (Settings → Home screen to turn off).
+- **Smart app search**: type a sum such as `15% of 80 + 4` to get the answer (tap to copy); when no app matches, tap to search the web.
+- Dock and shortcut fallbacks use drawn line icons instead of text symbols.
 
 ## Mono, the home screen assistant
 
@@ -25,4 +34,4 @@ GitHub Actions (`.github/workflows/build.yml`) runs the Robolectric smoke tests 
 
 ## History
 
-0.10.2 was rebuilt from its APK (the original source wasn't available). 0.11.0 adds the assistant, regroups settings, updates window inset handling for Android 15 and slows the robot's fact bubbles to every three minutes.
+0.10.2 was rebuilt from its APK (the original source wasn't available). 0.11.0 adds the assistant, regroups settings, updates window inset handling for Android 15 and slows the robot's fact bubbles to every three minutes. 0.16.0 adds the glance header, weather, accent colours, the double-tap torch, the calculator in app search and drawn dock icons.
