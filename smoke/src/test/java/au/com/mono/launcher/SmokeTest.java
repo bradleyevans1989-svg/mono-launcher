@@ -30,6 +30,9 @@ public class SmokeTest {
         ActivityController<MainActivity> c = Robolectric.buildActivity(MainActivity.class).setup();
         MainActivity a = c.get();
         ShadowLooper.idleMainLooper();
+        assertFalse("ask bar hidden by default", hasText(a.root, "Ask ChatGPT"));
+        assertNull("robot hidden by default", a.pet);
+        a.extraSetting(34);
         assertTrue("ask bar opens ChatGPT by default", hasText(a.root, "Ask ChatGPT"));
         a.prefs.edit().putString("askTarget", "mono").commit();
         a.buildHome();

@@ -376,6 +376,10 @@ public class MainActivity extends Activity {
         super.onCreate(bundle);
         this.prefs = getSharedPreferences("mono", 0);
         ACCENT = Themes.accent(this.prefs.getString("accent", "Cyan"));
+        if (!this.prefs.getBoolean("hidAskAndRobot", false)) {
+            // 0.16.2 tucks the ask bar and robot away, even where the robot had been switched on before.
+            this.prefs.edit().putBoolean("hidAskAndRobot", true).putBoolean("petEnabled", false).apply();
+        }
         this.launcher = (LauncherApps) getSystemService(LauncherApps.class);
         loadFolders();
         migrateGrid();
@@ -824,7 +828,9 @@ public class MainActivity extends Activity {
         }
         LinearLayout.LayoutParams askLp = new LinearLayout.LayoutParams(-1, dp(46.0f));
         askLp.setMargins(dp(2.0f), dp(8.0f), dp(2.0f), dp(2.0f));
-        this.home.addView(askBar(), askLp);
+        if (this.prefs.getBoolean("askBar", false)) {
+            this.home.addView(askBar(), askLp);
+        }
         this.folderBoard = new FolderBoard();
         this.home.addView(this.folderBoard, new LinearLayout.LayoutParams(-1, 0, 1.0f));
         LinearLayout row3 = row();
@@ -3807,7 +3813,7 @@ public class MainActivity extends Activity {
     }
 
     void attachPet() {
-        if (!this.prefs.getBoolean("petEnabled", true)) {
+        if (!this.prefs.getBoolean("petEnabled", false)) {
             this.pet = null;
             return;
         }
@@ -3855,7 +3861,7 @@ public class MainActivity extends Activity {
     }
 
     void petSettings() {
-        new MonoDialog().setTitle("Your robot companion").setItems(new String[]{"Show a fact now", this.prefs.getBoolean("petFacts", true) ? "Turn random facts off" : "Turn random facts on", this.prefs.getBoolean("petEnabled", true) ? "Hide pet" : "Show pet", "Reset position"}, new DialogInterface.OnClickListener() { // from class: au.com.mono.launcher.MainActivity$$ExternalSyntheticLambda33
+        new MonoDialog().setTitle("Your robot companion").setItems(new String[]{"Show a fact now", this.prefs.getBoolean("petFacts", true) ? "Turn random facts off" : "Turn random facts on", this.prefs.getBoolean("petEnabled", false) ? "Hide pet" : "Show pet", "Reset position"}, new DialogInterface.OnClickListener() { // from class: au.com.mono.launcher.MainActivity$$ExternalSyntheticLambda33
             @Override // android.content.DialogInterface.OnClickListener
             public final void onClick(DialogInterface dialogInterface, int i) {
                 MainActivity.this.m51lambda$57$aucommonolauncherMainActivity(dialogInterface, i);
@@ -3880,7 +3886,7 @@ public class MainActivity extends Activity {
             }
         }
         if (i == 2) {
-            this.prefs.edit().putBoolean("petEnabled", !this.prefs.getBoolean("petEnabled", true)).apply();
+            this.prefs.edit().putBoolean("petEnabled", !this.prefs.getBoolean("petEnabled", false)).apply();
             buildHome();
         }
         if (i == 3) {
@@ -3995,7 +4001,7 @@ public class MainActivity extends Activity {
                 if (which == 0) {
                     assistantSettings();
                 } else if (which == 1) {
-                    settingsGroup("Home screen", new String[]{"Edit dock and shortcuts", "New folder", "Manage folders", "Icon size", classicClock() ? "Clock style: Classic tiles" : "Clock style: Glance", "Weather city: " + MainActivity.this.prefs.getString("weatherCity", "not set"), torchOnDoubleTap() ? "Double-tap home: Torch" : "Double-tap home: Off", "Refresh apps"}, new int[]{10, 8, 9, 3, 30, 31, 32, 12});
+                    settingsGroup("Home screen", new String[]{"Edit dock and shortcuts", "New folder", "Manage folders", "Icon size", classicClock() ? "Clock style: Classic tiles" : "Clock style: Glance", "Weather city: " + MainActivity.this.prefs.getString("weatherCity", "not set"), torchOnDoubleTap() ? "Double-tap home: Torch" : "Double-tap home: Off", MainActivity.this.prefs.getBoolean("askBar", false) ? "Ask bar: Shown" : "Ask bar: Hidden", "Refresh apps"}, new int[]{10, 8, 9, 3, 30, 31, 32, 34, 12});
                 } else if (which == 2) {
                     settingsGroup("Look", new String[]{"Accent colour: " + MainActivity.this.prefs.getString("accent", "Cyan"), "Choose photo wallpaper", "Restore Mono wallpaper", "Sync home wallpaper", MainActivity.this.prefs.getBoolean("calmBackground", false) ? "Background motion: Calm" : "Background motion: Lively"}, new int[]{33, 1, 2, 7, 20});
                 } else if (which == 3) {
@@ -4727,6 +4733,14 @@ public class MainActivity extends Activity {
                 showReminders();
             }
         });
+        this.glanceReminderChip.setContentDescription("Reminders. Long press to add one by voice");
+        this.glanceReminderChip.setOnLongClickListener(new View.OnLongClickListener() {
+            @Override
+            public boolean onLongClick(View v) {
+                speakReminder();
+                return true;
+            }
+        });
         LinearLayout.LayoutParams remLabel = new LinearLayout.LayoutParams(0, -2, 1.0f);
         remLabel.leftMargin = dp(6.0f);
         this.glanceReminder.setLayoutParams(remLabel);
@@ -4797,7 +4811,9 @@ public class MainActivity extends Activity {
             }
         }
         if (soonest == null) {
-            this.glanceReminderChip.setVisibility(View.GONE);
+            // The ask bar used to hold the reminder bell, so the chip stays as the way in.
+            this.glanceReminder.setText("Reminders");
+            this.glanceReminderChip.setVisibility(View.VISIBLE);
         } else {
             this.glanceReminder.setText(open == 1 ? soonest.text : soonest.text + "  +" + (open - 1));
             this.glanceReminderChip.setVisibility(View.VISIBLE);
@@ -4922,6 +4938,9 @@ public class MainActivity extends Activity {
             toast(torchOnDoubleTap() ? "Double-tap empty space on home to toggle the torch" : "Double-tap torch off");
         } else if (which == 33) {
             chooseAccent();
+        } else if (which == 34) {
+            this.prefs.edit().putBoolean("askBar", !this.prefs.getBoolean("askBar", false)).apply();
+            buildHome();
         }
     }
 
