@@ -26,6 +26,16 @@ public class RefreshTest {
         return false;
     }
 
+    static void swipe(MainActivity a, int dir) {
+        float y = a.root.getHeight() / 2f, x0 = a.root.getWidth() / 2f, x1 = x0 + dir * a.dp(160);
+        long t = android.os.SystemClock.uptimeMillis();
+        a.root.dispatchTouchEvent(android.view.MotionEvent.obtain(t, t, 0, x0, y, 0));
+        a.root.dispatchTouchEvent(android.view.MotionEvent.obtain(t, t + 40, 2, (x0 + x1) / 2, y, 0));
+        a.root.dispatchTouchEvent(android.view.MotionEvent.obtain(t, t + 80, 2, x1, y, 0));
+        a.root.dispatchTouchEvent(android.view.MotionEvent.obtain(t, t + 100, 1, x1, y, 0));
+        ShadowLooper.idleMainLooper();
+    }
+
     @Test
     public void quickCalcAnswersSumsOnly() {
         assertEquals("87", QuickCalc.answer("12*7+3"));
@@ -59,6 +69,21 @@ public class RefreshTest {
     public void glanceHeaderAccentAndClassicToggle() {
         MainActivity a = Robolectric.buildActivity(MainActivity.class).setup().get();
         ShadowLooper.idleMainLooper();
+        assertEquals("opens on the clock page", -1, a.sidePage);
+        assertTrue(hasText(a.drawer, "Swipe right for apps"));
+        swipe(a, 1);
+        assertEquals("swipe right from the clock opens apps", 0, a.sidePage);
+        swipe(a, -1);
+        assertEquals("swipe left from apps returns to the clock", -1, a.sidePage);
+        a.onBackPressed();
+        assertEquals(0, a.sidePage);
+        a.onBackPressed();
+        assertEquals("back from apps returns to the clock", -1, a.sidePage);
+        a.extraSetting(35);
+        assertFalse(a.clockHome());
+        a.onBackPressed();
+        a.onBackPressed();
+        assertEquals(0, a.sidePage);
         assertNotNull("glance by default", a.glanceTime);
         assertNull(a.clock);
         assertTrue(hasText(a.root, "Tap to add weather"));

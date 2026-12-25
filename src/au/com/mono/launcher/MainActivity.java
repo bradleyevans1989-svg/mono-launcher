@@ -401,6 +401,8 @@ public class MainActivity extends Activity {
         handlePin(getIntent());
         if (Reminders.ACTION_SHOW.equals(getIntent().getAction())) {
             showReminders();
+        } else if (clockHome()) {
+            showSidePage(-1);
         }
     }
 
@@ -458,6 +460,8 @@ public class MainActivity extends Activity {
         handlePin(intent);
         if (Reminders.ACTION_SHOW.equals(intent.getAction())) {
             showReminders();
+        } else if (clockHome() && "android.intent.action.MAIN".equals(intent.getAction())) {
+            showSidePage(-1);
         }
     }
 
@@ -465,6 +469,8 @@ public class MainActivity extends Activity {
     public void onBackPressed() {
         if (this.drawer != null) {
             m57lambda$63$aucommonolauncherMainActivity();
+        } else if (clockHome() && !this.dragging) {
+            showSidePage(-1);
         }
         if (this.homeDirty) {
             buildHome();
@@ -667,13 +673,18 @@ public class MainActivity extends Activity {
             }
             if (motionEvent.getActionMasked() == 1) {
                 this.swiping = false;
+                // With the clock as home, the apps page sits to its left: swipe right for apps, left to go back.
+                int toward = MainActivity.this.clockHome() ? -this.direction : this.direction;
+                if (Math.abs(this.direction) != 1) {
+                    toward = this.direction;
+                }
                 if (MainActivity.this.sidePage != 0) {
-                    if ((MainActivity.this.sidePage < 0 && this.direction == -1) || (MainActivity.this.sidePage > 0 && this.direction == 1)) {
+                    if ((MainActivity.this.sidePage < 0 && toward == -1) || (MainActivity.this.sidePage > 0 && toward == 1)) {
                         MainActivity.this.m57lambda$63$aucommonolauncherMainActivity();
                     }
-                } else if (this.direction == 1) {
+                } else if (toward == 1) {
                     MainActivity.this.showSidePage(-1);
-                } else if (this.direction == -1) {
+                } else if (toward == -1) {
                     MainActivity.this.showSidePage(1);
                 } else if (this.direction == 2) {
                     MainActivity.this.showApps(null);
@@ -4001,7 +4012,7 @@ public class MainActivity extends Activity {
                 if (which == 0) {
                     assistantSettings();
                 } else if (which == 1) {
-                    settingsGroup("Home screen", new String[]{"Edit dock and shortcuts", "New folder", "Manage folders", "Icon size", classicClock() ? "Clock style: Classic tiles" : "Clock style: Glance", "Weather city: " + MainActivity.this.prefs.getString("weatherCity", "not set"), torchOnDoubleTap() ? "Double-tap home: Torch" : "Double-tap home: Off", MainActivity.this.prefs.getBoolean("askBar", false) ? "Ask bar: Shown" : "Ask bar: Hidden", "Refresh apps"}, new int[]{10, 8, 9, 3, 30, 31, 32, 34, 12});
+                    settingsGroup("Home screen", new String[]{"Edit dock and shortcuts", "New folder", "Manage folders", "Icon size", classicClock() ? "Clock style: Classic tiles" : "Clock style: Glance", "Weather city: " + MainActivity.this.prefs.getString("weatherCity", "not set"), torchOnDoubleTap() ? "Double-tap home: Torch" : "Double-tap home: Off", MainActivity.this.prefs.getBoolean("askBar", false) ? "Ask bar: Shown" : "Ask bar: Hidden", MainActivity.this.clockHome() ? "Start on: Clock page" : "Start on: Apps page", "Refresh apps"}, new int[]{10, 8, 9, 3, 30, 31, 32, 34, 35, 12});
                 } else if (which == 2) {
                     settingsGroup("Look", new String[]{"Accent colour: " + MainActivity.this.prefs.getString("accent", "Cyan"), "Choose photo wallpaper", "Restore Mono wallpaper", "Sync home wallpaper", MainActivity.this.prefs.getBoolean("calmBackground", false) ? "Background motion: Calm" : "Background motion: Lively"}, new int[]{33, 1, 2, 7, 20});
                 } else if (which == 3) {
@@ -4223,12 +4234,18 @@ public class MainActivity extends Activity {
                 MainActivity.this.m57lambda$63$aucommonolauncherMainActivity();
             }
         }), new LinearLayout.LayoutParams(dp(76.0f), dp(44.0f)));
-        linearLayout.addView(row);
+        boolean bare = i < 0 && clockHome();
+        if (!bare) {
+            linearLayout.addView(row);
+        }
         int i3 = -1;
         if (i < 0) {
             this.focusClock = new FocusClock();
             linearLayout.addView(this.focusClock, new LinearLayout.LayoutParams(-1, 0, 1.0f));
-            TextView text2 = text("Swipe left to return home", 12);
+            TextView text2 = text(bare ? "Swipe right for apps" : "Swipe left to return home", 12);
+            if (bare) {
+                text2.setAlpha(0.6f);
+            }
             text2.setTextColor(-3091238);
             linearLayout.addView(text2, new LinearLayout.LayoutParams(-1, dp(32.0f)));
         } else {
@@ -4394,7 +4411,7 @@ public class MainActivity extends Activity {
                 }
             }), 0, new LinearLayout.LayoutParams(i3, dp(46.0f)));
             pageSpace(linearLayout6, 18);
-            TextView text11 = text("Choose one of three answers.\nSwipe right to return home.", 12);
+            TextView text11 = text(clockHome() ? "Choose one of three answers.\nSwipe left to return to your apps." : "Choose one of three answers.\nSwipe right to return home.", 12);
             text11.setTextColor(-4598813);
             linearLayout6.addView(text11);
             pageSpace(linearLayout6, 16);
@@ -4582,6 +4599,11 @@ public class MainActivity extends Activity {
 
     boolean classicClock() {
         return "classic".equals(this.prefs.getString("clockStyle", "glance"));
+    }
+
+    /** The minimal clock page is the home screen; the apps page is one swipe left. */
+    boolean clockHome() {
+        return this.prefs.getBoolean("clockHome", true);
     }
 
     boolean torchOnDoubleTap() {
@@ -4938,6 +4960,9 @@ public class MainActivity extends Activity {
             toast(torchOnDoubleTap() ? "Double-tap empty space on home to toggle the torch" : "Double-tap torch off");
         } else if (which == 33) {
             chooseAccent();
+        } else if (which == 35) {
+            this.prefs.edit().putBoolean("clockHome", !clockHome()).apply();
+            toast(clockHome() ? "Home opens on the clock. Swipe right for apps" : "Home opens on your apps");
         } else if (which == 34) {
             this.prefs.edit().putBoolean("askBar", !this.prefs.getBoolean("askBar", false)).apply();
             buildHome();
