@@ -199,6 +199,13 @@ public class MainActivity extends Activity {
                 MainActivity.this.focusClock.invalidate();
             }
             MainActivity.this.updateGlance();
+            if (MainActivity.this.dial != null) {
+                MainActivity.this.dial.invalidate();
+                String day = new SimpleDateFormat("EEEE d MMMM", Locale.getDefault()).format(new Date());
+                if (!day.contentEquals(MainActivity.this.dialDate.getText())) {
+                    MainActivity.this.dialDate.setText(day);
+                }
+            }
             if (MainActivity.this.digitalClock != null) {
                 String format = DateFormat.getTimeFormat(MainActivity.this).format(new Date());
                 if (!format.contentEquals(MainActivity.this.digitalClock.getText())) {
@@ -2111,6 +2118,7 @@ public class MainActivity extends Activity {
         }
         this.sidePage = 0;
         this.focusClock = null;
+        this.dial = null;
         if (this.drawer != null) {
             ((InputMethodManager) getSystemService("input_method")).hideSoftInputFromWindow(this.drawer.getWindowToken(), 0);
             if (this.root != null) {
@@ -4239,13 +4247,40 @@ public class MainActivity extends Activity {
             linearLayout.addView(row);
         }
         int i3 = -1;
-        if (i < 0) {
+        if (i < 0 && bare) {
+            this.dial = new DialClock(this);
+            this.dial.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    safeStart(new Intent("android.intent.action.SHOW_ALARMS"));
+                }
+            });
+            this.dial.setOnLongClickListener(new View.OnLongClickListener() {
+                @Override
+                public boolean onLongClick(View v) {
+                    weatherCityDialog();
+                    return true;
+                }
+            });
+            linearLayout.addView(new View(this), new LinearLayout.LayoutParams(-1, 0, 0.35f));
+            linearLayout.addView(this.dial, new LinearLayout.LayoutParams(-1, -2));
+            TextView when = text(new SimpleDateFormat("EEEE d MMMM", Locale.getDefault()).format(new Date()), 17);
+            when.setTypeface(Typeface.create("sans-serif-medium", 0));
+            when.setLetterSpacing(0.04f);
+            LinearLayout.LayoutParams whenLp = new LinearLayout.LayoutParams(-1, -2);
+            whenLp.topMargin = dp(18.0f);
+            linearLayout.addView(when, whenLp);
+            this.dialDate = when;
+            linearLayout.addView(new View(this), new LinearLayout.LayoutParams(-1, 0, 1.0f));
+            TextView hint = text("Swipe right for apps", 12);
+            hint.setAlpha(0.6f);
+            hint.setTextColor(-3091238);
+            linearLayout.addView(hint, new LinearLayout.LayoutParams(-1, dp(32.0f)));
+            refreshWeather(false);
+        } else if (i < 0) {
             this.focusClock = new FocusClock();
             linearLayout.addView(this.focusClock, new LinearLayout.LayoutParams(-1, 0, 1.0f));
-            TextView text2 = text(bare ? "Swipe right for apps" : "Swipe left to return home", 12);
-            if (bare) {
-                text2.setAlpha(0.6f);
-            }
+            TextView text2 = text("Swipe left to return home", 12);
             text2.setTextColor(-3091238);
             linearLayout.addView(text2, new LinearLayout.LayoutParams(-1, dp(32.0f)));
         } else {
@@ -4583,6 +4618,8 @@ public class MainActivity extends Activity {
 
     // ---- 0.16: glance header, weather, accent colours, torch and smart search ----
 
+    DialClock dial;
+    TextView dialDate;
     TextView glanceTime;
     TextView glanceAmPm;
     TextView glanceGreeting;
@@ -4663,10 +4700,10 @@ public class MainActivity extends Activity {
         left.addView(this.glanceGreeting, new LinearLayout.LayoutParams(-2, -2));
         LinearLayout timeRow = row();
         timeRow.setGravity(Gravity.BOTTOM | Gravity.START);
-        this.glanceTime = text("", 64);
-        this.glanceTime.setTypeface(Typeface.create("sans-serif-thin", 0));
+        this.glanceTime = text("", 58);
+        this.glanceTime.setTypeface(Typeface.create("sans-serif-black", Typeface.BOLD));
         this.glanceTime.setIncludeFontPadding(false);
-        this.glanceTime.setLetterSpacing(-0.02f);
+        this.glanceTime.setLetterSpacing(-0.04f);
         timeRow.addView(this.glanceTime, new LinearLayout.LayoutParams(-2, -2));
         this.glanceAmPm = text("", 16);
         this.glanceAmPm.setTextColor(-4598813);
@@ -4792,8 +4829,15 @@ public class MainActivity extends Activity {
         Date now = new Date();
         boolean h24 = DateFormat.is24HourFormat(this);
         String time = new SimpleDateFormat(h24 ? "HH:mm" : "h:mm", Locale.getDefault()).format(now);
-        if (!time.contentEquals(this.glanceTime.getText())) {
-            this.glanceTime.setText(time);
+        if (!time.contentEquals(this.glanceTime.getText().toString())) {
+            // Two-tone like the clock home: hours in white, minutes in the accent colour.
+            android.text.SpannableString two = new android.text.SpannableString(time);
+            int colon = time.indexOf(':');
+            if (colon >= 0) {
+                two.setSpan(new android.text.style.ForegroundColorSpan(ACCENT), colon + 1, time.length(), 0);
+                two.setSpan(new android.text.style.ForegroundColorSpan(0x66ffffff), colon, colon + 1, 0);
+            }
+            this.glanceTime.setText(two);
         }
         String ampm = h24 ? "" : new SimpleDateFormat("a", Locale.getDefault()).format(now).toLowerCase(Locale.getDefault());
         if (!ampm.contentEquals(this.glanceAmPm.getText())) {
@@ -4845,6 +4889,10 @@ public class MainActivity extends Activity {
     }
 
     void showWeather() {
+        if (this.dial != null) {
+            this.dial.weatherReadAt = 0;
+            this.dial.invalidate();
+        }
         if (this.glanceWeather == null) {
             return;
         }

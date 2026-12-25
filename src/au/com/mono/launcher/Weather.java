@@ -25,6 +25,7 @@ final class Weather {
         int high;
         int low;
         int code;
+        double uv = -1;
         boolean day = true;
         long fetched;
 
@@ -38,7 +39,7 @@ final class Weather {
 
         JSONObject toJson() throws JSONException {
             return new JSONObject().put("place", place).put("temp", temp).put("high", high).put("low", low)
-                    .put("code", code).put("day", day).put("fetched", fetched);
+                    .put("code", code).put("uv", uv).put("day", day).put("fetched", fetched);
         }
 
         static Now fromJson(JSONObject o) {
@@ -48,6 +49,7 @@ final class Weather {
             n.high = o.optInt("high");
             n.low = o.optInt("low");
             n.code = o.optInt("code");
+            n.uv = o.optDouble("uv", -1);
             n.day = o.optBoolean("day", true);
             n.fetched = o.optLong("fetched");
             return n;
@@ -82,7 +84,7 @@ final class Weather {
         double lon = place.getDouble("longitude");
         JSONObject f = new JSONObject(get(String.format(Locale.ROOT,
                 "https://api.open-meteo.com/v1/forecast?latitude=%.4f&longitude=%.4f"
-                        + "&current=temperature_2m,weather_code,is_day&daily=temperature_2m_max,temperature_2m_min"
+                        + "&current=temperature_2m,weather_code,is_day,uv_index&daily=temperature_2m_max,temperature_2m_min,uv_index_max"
                         + "&forecast_days=1&timezone=auto", lat, lon)));
         Now now = parse(f);
         now.place = place.optString("name", city);
@@ -97,6 +99,7 @@ final class Weather {
         now.temp = (int) Math.round(current.getDouble("temperature_2m"));
         now.code = current.optInt("weather_code");
         now.day = current.optInt("is_day", 1) == 1;
+        now.uv = current.optDouble("uv_index", -1);
         now.high = (int) Math.round(daily.getJSONArray("temperature_2m_max").getDouble(0));
         now.low = (int) Math.round(daily.getJSONArray("temperature_2m_min").getDouble(0));
         return now;
@@ -117,6 +120,15 @@ final class Weather {
         } finally {
             c.disconnect();
         }
+    }
+
+    static String uvWord(double uv) {
+        if (uv < 0) return "—";
+        if (uv < 3) return "Low";
+        if (uv < 6) return "Moderate";
+        if (uv < 8) return "High";
+        if (uv < 11) return "Very high";
+        return "Extreme";
     }
 
     /** WMO weather interpretation codes, as Open-Meteo reports them. */

@@ -63,6 +63,12 @@ public class RefreshTest {
         assertEquals("Cloudy", now.summary());
         assertEquals("☀", Weather.icon(0, true));
         assertEquals("Storm", Weather.describe(95));
+        assertEquals(-1.0, now.uv, 0.001);
+        JSONObject withUv = new JSONObject("{\"current\":{\"temperature_2m\":20,\"weather_code\":0,\"uv_index\":6.5},"
+                + "\"daily\":{\"temperature_2m_max\":[22],\"temperature_2m_min\":[12]}}");
+        assertEquals("High", Weather.uvWord(Weather.parse(withUv).uv));
+        assertEquals("Low", Weather.uvWord(1));
+        assertEquals("—", Weather.uvWord(-1));
     }
 
     @Test
@@ -71,6 +77,12 @@ public class RefreshTest {
         ShadowLooper.idleMainLooper();
         assertEquals("opens on the clock page", -1, a.sidePage);
         assertTrue(hasText(a.drawer, "Swipe right for apps"));
+        assertNotNull("dial clock on the clock home", a.dial);
+        a.batteryPercent = 73;
+        android.graphics.Bitmap bmp = android.graphics.Bitmap.createBitmap(400, 400, android.graphics.Bitmap.Config.ARGB_8888);
+        a.dial.layout(0, 0, 400, 400);
+        a.dial.draw(new android.graphics.Canvas(bmp));
+        assertTrue(a.dial.getContentDescription().toString().contains("Battery 73 percent"));
         swipe(a, 1);
         assertEquals("swipe right from the clock opens apps", 0, a.sidePage);
         swipe(a, -1);
