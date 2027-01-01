@@ -75,7 +75,17 @@ public class RefreshTest {
     public void glanceHeaderAccentAndClassicToggle() {
         MainActivity a = Robolectric.buildActivity(MainActivity.class).setup().get();
         ShadowLooper.idleMainLooper();
-        assertEquals("opens on the clock page", -1, a.sidePage);
+        assertEquals("opens on the apps page", 0, a.sidePage);
+        assertFalse(a.clockHome());
+        swipe(a, 1);
+        assertEquals("swipe right from apps opens the clock", -1, a.sidePage);
+        assertNotNull("dial clock on the clock page", a.dial);
+        assertTrue(hasText(a.drawer, "Swipe left for apps"));
+        swipe(a, -1);
+        assertEquals("swipe left from the clock returns to apps", 0, a.sidePage);
+        a.extraSetting(35);
+        assertTrue(a.clockHome());
+        a.showSidePage(-1);
         assertTrue(hasText(a.drawer, "Swipe right for apps"));
         assertNotNull("dial clock on the clock home", a.dial);
         a.batteryPercent = 73;

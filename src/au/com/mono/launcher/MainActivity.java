@@ -4242,7 +4242,7 @@ public class MainActivity extends Activity {
                 MainActivity.this.m57lambda$63$aucommonolauncherMainActivity();
             }
         }), new LinearLayout.LayoutParams(dp(76.0f), dp(44.0f)));
-        boolean bare = i < 0 && clockHome();
+        boolean bare = i < 0;
         if (!bare) {
             linearLayout.addView(row);
         }
@@ -4272,7 +4272,7 @@ public class MainActivity extends Activity {
             linearLayout.addView(when, whenLp);
             this.dialDate = when;
             linearLayout.addView(new View(this), new LinearLayout.LayoutParams(-1, 0, 1.0f));
-            TextView hint = text("Swipe right for apps", 12);
+            TextView hint = text(clockHome() ? "Swipe right for apps" : "Swipe left for apps", 12);
             hint.setAlpha(0.6f);
             hint.setTextColor(-3091238);
             linearLayout.addView(hint, new LinearLayout.LayoutParams(-1, dp(32.0f)));
@@ -4638,9 +4638,9 @@ public class MainActivity extends Activity {
         return "classic".equals(this.prefs.getString("clockStyle", "glance"));
     }
 
-    /** The minimal clock page is the home screen; the apps page is one swipe left. */
+    /** Whether home opens on the clock page instead of the apps page (Settings, Home screen, Start on). */
     boolean clockHome() {
-        return this.prefs.getBoolean("clockHome", true);
+        return this.prefs.getBoolean("clockHome", false);
     }
 
     boolean torchOnDoubleTap() {
